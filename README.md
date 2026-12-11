@@ -46,6 +46,36 @@ Linux build dependencies on Debian/Ubuntu include `build-essential`, `pkg-config
 
 The process tests compile `tests/fixtures/ap51-flash.rs` into a temporary fake CLI using `rustc`. They require neither administrator privileges nor Npcap or a router. The fake CLI lists an adapter, writes to stdout/stderr, and keeps running until stopped.
 
+## Release builds on GitHub
+
+The **Release builds** workflow builds and tests two 64-bit targets:
+
+| Platform | Target | Package |
+| --- | --- | --- |
+| Linux | `x86_64-unknown-linux-gnu` | `.tar.gz` |
+| Windows | `x86_64-pc-windows-msvc` | `.zip` |
+
+Each package contains the GUI executable and this README, with a separate SHA-256 checksum file. The Linux archive preserves the executable permission. ap51-flash and Npcap are not included.
+
+- **Manual build:** Open **Actions → Release builds → Run workflow**, select a branch or tag, and start the workflow. Download the packages from the completed run's **Artifacts** section. Manual runs do not create or modify a GitHub Release.
+- **GitHub Release:** Publish a release or pre-release to build its tagged commit. Once both platform builds and tests succeed, the archives and checksum files are attached to that release. Saving a draft does not trigger a build. Re-running the workflow replaces files with the same names on that release.
+- The workflow file must be on the repository's default branch for the manual **Run workflow** button to appear. Ensure the release tag also contains the workflow. Before tagging a version, update `version` in `Cargo.toml` and refresh `Cargo.lock` as appropriate.
+- Release uploads use the built-in `GITHUB_TOKEN` with `contents: write` only in the publishing job; no personal access token is required.
+
+Linux release binaries are built on Ubuntu 22.04 and require glibc 2.35 or newer, plus the graphical runtime dependencies described above. Native graphical and router tests remain necessary. The separate **Rust checks** workflow runs formatting, Clippy, and tests on pushes and pull requests.
+
+## Local Linux build with Docker
+
+On an x86-64 Docker installation using Linux containers, run from the project directory:
+
+```text
+docker build --target export --output type=local,dest=dist/linux .
+```
+
+This compiles and tests the application in a Debian Bookworm Rust build container, then exports the Linux executable and README to `dist/linux/`. It does not launch a graphical application or access a router. On Docker Desktop, select the Linux engine; if an environment variable overrides the engine, use `docker --context desktop-linux build --target export --output type=local,dest=dist/linux .`.
+
+The local Docker binary requires glibc 2.36 or newer because its build environment is Debian Bookworm. The GitHub Linux package uses the older Ubuntu baseline described above. Docker builds download their base image, Debian build packages, and Rust dependencies as needed.
+
 ## Project structure
 
 ```text

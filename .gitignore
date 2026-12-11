@@ -1,4 +1,5 @@
 /target/
+/dist/
 *.log
 /ap51-flash
 /ap51-flash.exe
