@@ -101,7 +101,7 @@ impl Backend {
             .and_then(|path| {
                 path.parent()
                     .map(ToOwned::to_owned)
-                    .ok_or_else(|| "GUI-Verzeichnis konnte nicht ermittelt werden.".into())
+                    .ok_or_else(|| "Could not determine the GUI directory.".into())
             });
         Self::with_directory(ctx, directory)
     }
@@ -191,7 +191,7 @@ fn worker_loop(
             Some(Request::Start(request)) if running.is_none() => {
                 let result = discovery
                     .as_ref()
-                    .ok_or_else(|| "Bitte zuerst die Voraussetzungen prüfen.".into())
+                    .ok_or_else(|| "Check the prerequisites first.".into())
                     .and_then(|found| start_process(found, request, &log, &ctx));
                 match result {
                     Ok(process) => {
@@ -210,9 +210,7 @@ fn worker_loop(
                     if let Err(error) = platform::request_stop(&mut process.child)
                         && !matches!(process.child.try_wait(), Ok(Some(_)))
                     {
-                        emit(Event::Error(format!(
-                            "Prozess konnte nicht gestoppt werden: {error}"
-                        )));
+                        emit(Event::Error(format!("Failed to stop process: {error}")));
                     }
                     process.stop_requested = Some(Instant::now());
                 }
@@ -227,7 +225,7 @@ fn worker_loop(
             {
                 if let Err(error) = process.child.kill() {
                     emit(Event::Error(format!(
-                        "Prozess konnte nicht beendet werden: {error}"
+                        "Failed to terminate process: {error}"
                     )));
                 }
                 process.stop_requested = Some(Instant::now());
@@ -245,7 +243,7 @@ fn worker_loop(
                 Ok(None) => {}
                 Err(error) => {
                     emit(Event::Error(format!(
-                        "Prozesszustand konnte nicht gelesen werden: {error}"
+                        "Failed to read process state: {error}"
                     )));
                     // Retain ownership so Stop/Shutdown can still terminate the child.
                 }
@@ -264,7 +262,7 @@ fn discover_in(directory: &Path) -> Result<Discovery, String> {
     let adapters = parse_adapters(&help);
     if adapters.is_empty() {
         return Err(format!(
-            "Keine verwendbaren Adapter gefunden. Verbinde einen Ethernet-Adapter. {}\n\nCLI-Ausgabe:\n{help}",
+            "No usable adapters found. Connect an Ethernet adapter. {}\n\nCLI output:\n{help}",
             platform::dependency_hint()
         ));
     }
@@ -281,7 +279,7 @@ fn find_executable(directory: &Path) -> Result<PathBuf, String> {
         return Ok(canonical);
     }
     let candidates: Vec<_> = std::fs::read_dir(directory)
-        .map_err(|error| format!("GUI-Verzeichnis nicht lesbar: {error}"))?
+        .map_err(|error| format!("Cannot read GUI directory: {error}"))?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| {
@@ -300,12 +298,12 @@ fn find_executable(directory: &Path) -> Result<PathBuf, String> {
     match candidates.as_slice() {
         [path] => Ok(path.clone()),
         [] => Err(format!(
-            "{} fehlt neben der GUI:\n{}\n\nLege das passende ap51-flash-Binary in dieses Verzeichnis. Ein einzelnes versioniertes Upstream-Binary wird ebenfalls erkannt.",
+            "{} was not found next to the GUI:\n{}\n\nPlace the appropriate ap51-flash binary in this directory. A single versioned upstream binary is also recognized.",
             platform::CLI_NAME,
             directory.display()
         )),
         _ => Err(format!(
-            "Mehrere ap51-flash-Binaries gefunden. Benenne das gewünschte Binary in {} um oder entferne die übrigen aus dem GUI-Verzeichnis.",
+            "Multiple ap51-flash binaries found. Rename the desired binary to {} or remove the others from the GUI directory.",
             platform::CLI_NAME
         )),
     }
@@ -327,7 +325,7 @@ fn probe(executable: &Path, argument: &str) -> Result<String, String> {
         .spawn()
         .map_err(|error| {
             format!(
-                "CLI konnte nicht gestartet werden: {error}\n{}",
+                "Failed to start CLI: {error}\n{}",
                 platform::dependency_hint()
             )
         })?;
@@ -341,9 +339,9 @@ fn probe(executable: &Path, argument: &str) -> Result<String, String> {
                 thread::sleep(Duration::from_millis(20))
             }
             Ok(None) => {
-                break Err("Zeitüberschreitung bei der CLI-Prüfung (5 Sekunden).".to_owned());
+                break Err("CLI check timed out (5 seconds).".to_owned());
             }
-            Err(error) => break Err(format!("CLI-Prüfung fehlgeschlagen: {error}")),
+            Err(error) => break Err(format!("CLI check failed: {error}")),
         }
     };
     if result.is_err() {
@@ -352,17 +350,17 @@ fn probe(executable: &Path, argument: &str) -> Result<String, String> {
     }
     let out = stdout
         .join()
-        .map_err(|_| "stdout konnte nicht gelesen werden.")?
+        .map_err(|_| "Failed to read stdout.")?
         .map_err(|error| error.to_string())?;
     let err = stderr
         .join()
-        .map_err(|_| "stderr konnte nicht gelesen werden.")?
+        .map_err(|_| "Failed to read stderr.")?
         .map_err(|error| error.to_string())?;
     let output = format!("{out}{err}");
     match result {
         Ok(status) if status.success() => Ok(output),
         Ok(status) => Err(format!(
-            "CLI-Prüfung {argument} fehlgeschlagen ({status}).\n{}\n\n{output}",
+            "CLI check {argument} failed ({status}).\n{}\n\n{output}",
             platform::dependency_hint()
         )),
         Err(error) => Err(format!("{error}\n{output}")),
@@ -392,7 +390,9 @@ fn start_process(
         .iter()
         .any(|adapter| adapter.name == request.adapter_name)
     {
-        return Err("Der gewählte Adapter ist nicht mehr verfügbar. Bitte aktualisieren.".into());
+        return Err(
+            "The selected adapter is no longer available. Please refresh the adapter list.".into(),
+        );
     }
     let mut child = cli_command(&discovery.executable)
         .arg("-m")
@@ -400,7 +400,7 @@ fn start_process(
         .arg(&request.adapter_name)
         .arg(&request.image)
         .spawn()
-        .map_err(|error| format!("CLI konnte nicht gestartet werden: {error}"))?;
+        .map_err(|error| format!("Failed to start CLI: {error}"))?;
     let mut readers = Vec::new();
     for reader in [
         Box::new(child.stdout.take().expect("piped stdout")) as Box<dyn Read + Send>,
@@ -428,7 +428,7 @@ fn finish_readers(readers: Vec<JoinHandle<io::Result<()>>>) -> Option<String> {
         .filter_map(|reader| match reader.join() {
             Ok(Ok(())) => None,
             Ok(Err(error)) => Some(error.to_string()),
-            Err(_) => Some("Ausgabe-Thread wurde unerwartet beendet.".into()),
+            Err(_) => Some("Output thread terminated unexpectedly.".into()),
         })
         .collect();
     (!errors.is_empty()).then(|| errors.join("\n"))
@@ -509,7 +509,7 @@ mod tests {
                 String::from_utf8_lossy(&output.stderr)
             );
             std::fs::write(
-                fixture.0.join("firmware ä & spaces.bin"),
+                fixture.0.join("firmware € & spaces.bin"),
                 b"not a real image",
             )
             .unwrap();
@@ -520,7 +520,7 @@ mod tests {
             FlashRequest {
                 adapter_name: "mock-ethernet".into(),
                 mac: "02:11:22:33:44:55".into(),
-                image: self.0.join("firmware ä & spaces.bin"),
+                image: self.0.join("firmware € & spaces.bin"),
             }
         }
     }
@@ -560,7 +560,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
             let text = backend.log.lock().unwrap().text.clone();
-            if text.contains("stdout without newline: Übertragung")
+            if text.contains("stdout without newline: Transfer €")
                 && text.contains("stderr: raw log")
             {
                 break;
@@ -650,11 +650,11 @@ mod tests {
         }
         let mut output = String::new();
         stream_output(
-            ByteReader("Übertragung\r50%\nEnde ohne Zeilenumbruch".as_bytes()),
+            ByteReader("Transfer €\r50%\nEnd without newline".as_bytes()),
             |text| output.push_str(text),
         )
         .unwrap();
-        assert_eq!(output, "Übertragung\r50%\nEnde ohne Zeilenumbruch");
+        assert_eq!(output, "Transfer €\r50%\nEnd without newline");
     }
 
     #[test]

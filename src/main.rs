@@ -9,7 +9,7 @@ mod validation;
 fn main() -> eframe::Result {
     if let Err(message) = platform::check_privileges() {
         rfd::MessageDialog::new()
-            .set_title("ap51-flash GUI – Start nicht möglich")
+            .set_title("ap51-flash GUI – Unable to start")
             .set_description(&message)
             .set_level(rfd::MessageLevel::Error)
             .show();

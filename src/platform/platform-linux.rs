@@ -23,13 +23,13 @@ pub fn check_privileges() -> Result<(), String> {
     if capabilities.is_some_and(|caps| caps & required == required) {
         return Ok(());
     }
-    Err("Bitte die GUI mit Root-Rechten starten. ap51-flash benötigt direkten Zugriff auf die Netzwerkschnittstelle.".into())
+    Err("Please start the GUI with root privileges. ap51-flash requires direct access to the network interface.".into())
 }
 
 pub fn configure_command(_command: &mut Command) {}
 
 pub fn dependency_hint() -> &'static str {
-    "Prüfe Ausführungsrechte und Laufzeitbibliotheken des CLI. Das native Linux-Binary von ap51-flash benötigt keinen Pcap-Treiber."
+    "Check the CLI's executable permissions and runtime libraries. The native Linux ap51-flash binary does not require a Pcap driver."
 }
 
 pub fn request_stop(child: &mut Child) -> io::Result<()> {

@@ -23,7 +23,7 @@ fn main() {
             eprintln!("flash complete. Device ready to unplug.");
             std::process::exit(7);
         }
-        print!("stdout without newline: Übertragung");
+        print!("stdout without newline: Transfer €");
         io::stdout().flush().unwrap();
         eprintln!("stderr: raw log, no status protocol");
         // Keep running just like the real flasher; tests must stop us.

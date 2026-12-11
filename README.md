@@ -1,35 +1,36 @@
 # ap51-flash GUI
 
-Kleiner Rust-Wrapper für [ap51-flash](https://github.com/ap51-flash/ap51-flash), mit egui/eframe für Windows und Linux. Eine Crate, plattformspezifische Implementierungen in separaten Moduldateien.
+A small Rust wrapper for [ap51-flash](https://github.com/ap51-flash/ap51-flash), using egui/eframe on Windows and Linux. A single crate with platform-specific implementations in separate module files.
 
-## Bedienung
+## Usage
 
-1. Das passende ap51-flash-Binary neben die GUI legen: `ap51-flash.exe` unter Windows, `ap51-flash` unter Linux. Alternativ wird ein einzelnes versioniertes Upstream-Binary mit Präfix `ap51-flash-` erkannt. Prüfsummen- und Signaturdateien werden nicht als Binary verwendet.
-2. Unter Windows Npcap installieren und die GUI **als Administrator** starten. Unter Linux die GUI mit **Root-Rechten** starten, das CLI muss ausführbar sein (`chmod +x ap51-flash`).
-3. Adapter auswählen, Ziel-MAC als `AA:BB:CC:DD:EE:FF` eingeben und Image auswählen.
-4. **Start** anklicken, danach das Zielgerät einschalten bzw. in den gerätespezifischen Recovery-Modus versetzen.
-5. Den Fortschritt und das Flash-Ergebnis selbst in der CLI-Ausgabe prüfen.
-6. **Stop** beendet nach Rückfrage den CLI-Prozess. **Nächstes Gerät** leert anschließend die MAC-Eingabe und setzt den Fokus darauf; Adapter und Image bleiben ausgewählt.
+1. Place the appropriate ap51-flash binary next to the GUI: `ap51-flash.exe` on Windows or `ap51-flash` on Linux. A single versioned upstream binary with the `ap51-flash-` prefix is also recognized. Checksum and signature files are not treated as binaries.
+2. On Windows, install Npcap and start the GUI **as administrator**. On Linux, start the GUI **with root privileges** and make sure the CLI is executable (`chmod +x ap51-flash`).
+3. Select an adapter, enter the target MAC address as `AA:BB:CC:DD:EE:FF`, and select an image.
+4. Click **Start**, then power on the target device or enter its device-specific recovery mode.
+5. Check progress and the flash result yourself in the CLI output.
+6. **Stop** terminates the CLI process after confirmation. **Next device** then clears and focuses the MAC input; the adapter and image remain selected.
 
-Die GUI analysiert **keine Flash-Logmeldungen**. „CLI läuft“, „CLI gestoppt“ und der Exitcode beschreiben ausschließlich den lokalen Prozess. Sie bestätigen keinen erfolgreichen Flash. ap51-flash läuft normalerweise nach dem Flash weiter. Die Image-Endung allein bestätigt weder das richtige Format noch die Eignung für das Gerät.
+The GUI **does not analyze flash log messages**. "CLI running", "CLI stopped", and the exit code describe only the local process. They do not confirm successful flashing. ap51-flash normally keeps running after flashing a device. The image file extension alone does not confirm the correct format or compatibility with the device.
 
-Stop beendet unter Linux zunächst mit SIGTERM; nach zwei Sekunden folgt nötigenfalls ein erzwungenes Beenden. Unter Windows wird der Prozess direkt beendet (TerminateProcess). Das Stoppen des lokalen Prozesses steuert keinen bereits begonnenen Schreibvorgang im Router. Während Übertragung und Flashen weder unüberlegt abbrechen noch die Stromversorgung trennen. Das Fenster fragt vor dem Schließen eines laufenden Prozesses ebenfalls nach und wartet auf dessen Ende.
+On Linux, Stop first sends SIGTERM; after two seconds, termination is forced if necessary. On Windows, the process is terminated directly using TerminateProcess. Stopping the local process does not control a write operation already in progress on the router. Avoid interrupting a transfer or flash operation, and do not disconnect power while flashing. Closing the window while the CLI is running also requires confirmation and waits for the process to exit.
 
-## Voraussetzungen und Ausgabe
+## Prerequisites and output
 
-- Berechtigungen werden vor dem Öffnen des Hauptfensters geprüft; bei fehlenden Rechten folgt eine Meldung und der Programmstart wird abgebrochen. Es erfolgt keine automatische Rechteerhöhung.
-- Die erste Linux-Version akzeptiert Root oder beide effektiven Prozess-Capabilities `CAP_NET_RAW` und `CAP_NET_ADMIN`. Nur am CLI gesetzte Datei-Capabilities werden von der Startprüfung noch nicht berücksichtigt. Die Capabilities müssen auch beim Start des CLI wirksam bleiben; Root ist der empfohlene Weg für diese Version.
-- CLI-Pfad, Ausführbarkeit und ladbare CLI-Abhängigkeiten werden durch `-v` und `-h` geprüft. Die funktionierende Adapterauflistung dient zugleich als Pcap-Laufzeitprüfung unter Windows. Ein erfolgreicher Test garantiert noch keinen exklusiven Zugriff auf den ausgewählten Adapter; Zugriffsfehler beim Start stehen in der Ausgabe. Es werden keine Treiber installiert und keine Netzwerkeinstellungen geändert.
-- Auf Linux nutzt das native CLI Raw Sockets und benötigt keinen zusätzlichen Pcap-Treiber. Die GUI benötigt eine grafische Sitzung mit OpenGL sowie für Dateidialoge ein XDG-Desktop-Portal mit passendem Backend oder Zenity. Beim Root-Start müssen die Anzeige und die Dialogdienste für den gestarteten Prozess erreichbar sein; das hängt von Desktop und Startmethode ab. Den Root-Zugriff möglichst über die vom Desktop unterstützte Methode starten.
-- Die Adapterliste wird aus der Hilfe auf stderr gelesen. Der Name bzw. die GUID wird übergeben, um wechselnde Adapternummern zu vermeiden; unmittelbar vor Start wird die Verfügbarkeit erneut geprüft. WLAN-/virtuelle Adapter können ebenfalls auftauchen, falls das CLI sie auflistet: den kabelgebundenen Ethernet-Adapter auswählen.
-- stdout und stderr werden im Hintergrund gelesen, ohne Flash-Statusauswertung, einschließlich Ausgabe ohne abschließenden Zeilenumbruch. Die Reihenfolge zwischen beiden getrennten Streams ist nicht garantiert. Die Anzeige ist Text, kein Terminalemulator; ungültiges UTF-8 wird durch Ersatzzeichen dargestellt.
-- Die Anzeige hält die letzten 2 MiB Ausgabe vor. Bei Überschreitung erscheint ein Hinweis. Kopieren und Speichern exportieren diesen Puffer. Ein neuer Start leert die bisherige Ausgabe.
-- Der letzte Adapter und der letzte Image-Ordner werden über eframes lokalen Konfigurationsspeicher gemerkt; die Ziel-MAC wird nicht gespeichert.
-- Die Geräte-/Image-Kompatibilität prüft weiterhin ap51-flash. Dateipfade werden ohne Shell als einzelne Prozessargumente übergeben.
+- Privileges are checked before the main window opens. If privileges are missing, a message is shown and startup is aborted. Privileges are not elevated automatically.
+- The initial Linux version accepts root or both effective process capabilities `CAP_NET_RAW` and `CAP_NET_ADMIN`. File capabilities set only on the CLI are not yet considered by the startup check. The capabilities must remain effective when starting the CLI; root is the recommended option for this version.
+- The CLI path, executable permissions, and loadable CLI dependencies are checked using `-v` and `-h`. Successful adapter enumeration also checks the Pcap runtime on Windows. Passing this check does not guarantee exclusive access to the selected adapter; access errors at startup appear in the output. No drivers are installed and no network settings are changed.
+- On Linux, the native CLI uses raw sockets and does not require an additional Pcap driver. The GUI requires a graphical session with OpenGL and either an XDG Desktop Portal with a suitable backend or Zenity for file dialogs. When running as root, the display and dialog services must be accessible to the process; this depends on the desktop and launch method. Use the desktop's supported method for launching applications as root where possible.
+- The adapter list is read from the help text on stderr. The name or GUID is passed to the CLI to avoid changing adapter numbers; availability is checked again immediately before starting. Wi-Fi and virtual adapters may also appear if listed by the CLI: select the wired Ethernet adapter.
+- stdout and stderr are read in the background without interpreting flash status, including output without a trailing newline. Ordering between the two separate streams is not guaranteed. The output view displays text, not a terminal emulator; invalid UTF-8 is displayed using replacement characters.
+- The output view retains the latest 2 MiB. A notice appears if older output is discarded. Copy and Save export this buffer. Starting a new process clears the previous output.
+- The last adapter and image directory are remembered using eframe's local configuration storage; the target MAC address is not saved.
+- Device and image compatibility is still checked by ap51-flash. File paths are passed as individual process arguments without using a shell.
+- Application text, documentation, and code comments are in English. Native dialog controls and operating system error details follow the system language; CLI output is displayed as received.
 
-## Entwickeln und Bauen
+## Development and builds
 
-Rust 1.95 oder neuer und ein funktionierender Linker werden benötigt.
+Rust 1.95 or newer and a working linker are required.
 
 ```text
 cargo run
@@ -39,23 +40,23 @@ cargo fmt --check
 cargo build --locked --release
 ```
 
-Bei `cargo run` muss das CLI neben dem Entwicklungsbinary in `target/debug/` liegen. Für die portable Auslieferung die GUI aus `target/release/` und das passende CLI zusammen in ein Verzeichnis kopieren. ap51-flash und Npcap werden nicht mitgeliefert oder automatisch heruntergeladen. Eventuelle Laufzeit-DLLs hängen von der verwendeten Windows-Toolchain ab; der CI-Build verwendet MSVC.
+When using `cargo run`, place the CLI next to the development binary in `target/debug/`. For portable distribution, copy the GUI from `target/release/` and the appropriate CLI into the same directory. ap51-flash and Npcap are not bundled or downloaded automatically. Any required runtime DLLs depend on the Windows toolchain used; the CI build uses MSVC.
 
-Für Linux-Builds unter Debian/Ubuntu sind unter anderem `build-essential`, `pkg-config`, `libxkbcommon-dev`, `libwayland-dev` und `libgl1-mesa-dev` sinnvoll. Die CI baut und testet jeweils nativ auf Windows und Linux; ein grafischer Hardwaretest ist zusätzlich erforderlich.
+Linux build dependencies on Debian/Ubuntu include `build-essential`, `pkg-config`, `libxkbcommon-dev`, `libwayland-dev`, and `libgl1-mesa-dev`. CI builds and tests natively on Windows and Linux; graphical testing with real hardware is also required.
 
-Die Prozess-Tests kompilieren `tests/fixtures/ap51-flash.rs` mit `rustc` zu einem temporären Fake-CLI. Sie benötigen weder Administratorrechte noch Npcap oder einen Router. Das Fake-CLI listet einen Adapter, schreibt auf stdout/stderr und läuft bis zum Stop weiter.
+The process tests compile `tests/fixtures/ap51-flash.rs` into a temporary fake CLI using `rustc`. They require neither administrator privileges nor Npcap or a router. The fake CLI lists an adapter, writes to stdout/stderr, and keeps running until stopped.
 
-## Aufbau
+## Project structure
 
 ```text
-src/main.rs                    Programmeinstieg und Rechteprüfung
-src/app.rs                     Oberfläche und Benutzereingaben
-src/backend.rs                 CLI-Prüfung, Hintergrundprozess und Ausgabepuffer
-src/adapters.rs                Einlesen der Adapterliste aus der CLI-Hilfe
-src/validation.rs              MAC- und Dateiprüfung
-src/platform/mod.rs            Auswahl der Plattformimplementierung
-src/platform/platform-win.rs   Windows-Rechte und Prozessaufruf/-stop
-src/platform/platform-linux.rs Linux-Rechte und Prozessaufruf/-stop
+src/main.rs                    Entry point and privilege check
+src/app.rs                     User interface and input handling
+src/backend.rs                 CLI checks, background process, and output buffer
+src/adapters.rs                Adapter discovery from CLI help
+src/validation.rs              MAC address and file validation
+src/platform/mod.rs            Platform implementation selection
+src/platform/platform-win.rs   Windows privileges and process launch/stop
+src/platform/platform-linux.rs Linux privileges and process launch/stop
 ```
 
-GUI, CLI und Treiber sind separate Komponenten. Bei einer gemeinsamen Weitergabe insbesondere die Lizenz- und Verteilungshinweise von ap51-flash und Npcap beachten.
+The GUI, CLI, and driver are separate components. When distributing them together, check the license and redistribution terms of ap51-flash and Npcap in particular.

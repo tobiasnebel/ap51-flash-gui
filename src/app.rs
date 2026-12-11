@@ -63,7 +63,7 @@ impl FlashApp {
             state: ProcessState::Idle,
             mac: String::new(),
             image: None,
-            status: "Voraussetzungen und Adapter werden geprüft …".into(),
+            status: "Checking prerequisites and adapters …".into(),
             error: None,
             output: String::new(),
             log_revision: 0,
@@ -95,23 +95,23 @@ impl FlashApp {
                                 };
                             }
                             self.discovery = Some(found);
-                            self.status = "Bereit".into();
+                            self.status = "Ready".into();
                             self.error = None;
                         }
                         Err(error) => {
                             self.discovery = None;
-                            self.status = "Voraussetzungen nicht erfüllt".into();
+                            self.status = "Prerequisites not met".into();
                             self.error = Some(error);
                         }
                     }
                 }
                 Event::Started => {
                     self.state = ProcessState::Running;
-                    self.status = "CLI läuft – Gerätestatus bitte der Ausgabe entnehmen.".into();
+                    self.status = "CLI running – check the output for device status.".into();
                 }
                 Event::StartFailed(error) => {
                     self.state = ProcessState::Idle;
-                    self.status = "Start fehlgeschlagen".into();
+                    self.status = "Failed to start".into();
                     self.error = Some(error);
                 }
                 Event::Exited {
@@ -123,14 +123,12 @@ impl FlashApp {
                     self.confirm_stop = false;
                     self.confirm_close = false;
                     self.status = if stopped {
-                        "CLI gestoppt".into()
+                        "CLI stopped".into()
                     } else {
-                        format!(
-                            "CLI beendet ({status}) – Flash-Ergebnis bitte der Ausgabe entnehmen."
-                        )
+                        format!("CLI exited ({status}) – check the output for the flash result.")
                     };
-                    self.error = output_error
-                        .map(|error| format!("Fehler beim Lesen der CLI-Ausgabe:\n{error}"));
+                    self.error =
+                        output_error.map(|error| format!("Failed to read CLI output:\n{error}"));
                 }
                 Event::Error(error) => {
                     self.error = Some(error);
@@ -164,7 +162,7 @@ impl FlashApp {
         self.backend.log.lock().expect("output lock").clear();
         self.error = None;
         self.state = ProcessState::Starting;
-        self.status = "CLI wird gestartet …".into();
+        self.status = "Starting CLI …".into();
         self.backend.start(FlashRequest {
             adapter_name: self.preferences.adapter_name.clone(),
             mac,
@@ -175,14 +173,14 @@ impl FlashApp {
     fn stop(&mut self) {
         self.backend.stop();
         self.state = ProcessState::Stopping;
-        self.status = "CLI wird gestoppt …".into();
+        self.status = "Stopping CLI …".into();
     }
 
     fn choose_image(&mut self) {
         let mut dialog = rfd::FileDialog::new()
-            .set_title("OpenWrt-Image auswählen")
-            .add_filter("Firmware-Image", &["bin"])
-            .add_filter("Alle Dateien", &["*"]);
+            .set_title("Select OpenWrt image")
+            .add_filter("Firmware image", &["bin"])
+            .add_filter("All files", &["*"]);
         if let Some(directory) = &self.preferences.image_directory {
             dialog = dialog.set_directory(directory);
         }
@@ -195,15 +193,15 @@ impl FlashApp {
 
     fn save_output(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("CLI-Ausgabe speichern")
+            .set_title("Save CLI output")
             .set_file_name("ap51-flash.log")
-            .add_filter("Logdatei", &["log", "txt"])
+            .add_filter("Log file", &["log", "txt"])
             .save_file()
         {
             // Snapshot after the dialog so output received while it was open is included.
             let result = std::fs::write(path, &self.backend.log.lock().expect("output lock").text);
             if let Err(error) = result {
-                self.error = Some(format!("Ausgabe konnte nicht gespeichert werden: {error}"));
+                self.error = Some(format!("Failed to save output: {error}"));
             }
         }
     }
@@ -214,7 +212,7 @@ impl FlashApp {
             .num_columns(2)
             .spacing([16.0, 12.0])
             .show(ui, |ui| {
-                ui.label("Ethernet-Adapter");
+                ui.label("Ethernet adapter");
                 ui.horizontal(|ui| {
                     ui.add_enabled_ui(!locked, |ui| {
                         let adapters = self
@@ -226,7 +224,7 @@ impl FlashApp {
                             .iter()
                             .find(|adapter| adapter.name == self.preferences.adapter_name)
                             .map(Adapter::label)
-                            .unwrap_or_else(|| "Adapter auswählen …".into());
+                            .unwrap_or_else(|| "Select an adapter …".into());
                         egui::ComboBox::from_id_salt("adapter")
                             .selected_text(&selected)
                             .width((ui.available_width() - 115.0).max(200.0))
@@ -246,19 +244,19 @@ impl FlashApp {
                     if ui
                         .add_enabled(
                             !self.state.busy() && !self.discovering,
-                            egui::Button::new("Aktualisieren"),
+                            egui::Button::new("Refresh"),
                         )
                         .clicked()
                     {
                         self.discovering = true;
-                        self.status = "Voraussetzungen und Adapter werden geprüft …".into();
+                        self.status = "Checking prerequisites and adapters …".into();
                         self.error = None;
                         self.backend.discover();
                     }
                 });
                 ui.end_row();
 
-                ui.label("Ziel-MAC");
+                ui.label("Target MAC");
                 ui.add_enabled_ui(!locked, |ui| {
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut self.mac)
@@ -282,16 +280,16 @@ impl FlashApp {
                 });
                 ui.end_row();
 
-                ui.label("Firmware-Image");
+                ui.label("Firmware image");
                 ui.add_enabled_ui(!locked, |ui| {
-                    if ui.button("Datei auswählen …").clicked() {
+                    if ui.button("Select file …").clicked() {
                         self.choose_image();
                     }
                     let path = self
                         .image
                         .as_ref()
                         .map(|path| path.display().to_string())
-                        .unwrap_or_else(|| "Keine Datei ausgewählt".into());
+                        .unwrap_or_else(|| "No file selected".into());
                     ui.add(egui::Label::new(&path).wrap()).on_hover_text(path);
                 });
                 ui.end_row();
@@ -322,7 +320,7 @@ impl FlashApp {
                 self.confirm_stop = true;
             }
             if ui
-                .add_enabled(!locked, egui::Button::new("Nächstes Gerät"))
+                .add_enabled(!locked, egui::Button::new("Next device"))
                 .clicked()
             {
                 self.mac.clear();
@@ -336,7 +334,7 @@ impl FlashApp {
         });
         ui.add_space(6.0);
         ui.label(&self.status);
-        ui.small("Start vor dem Einschalten bzw. Aktivieren des Recovery-Modus. Kein automatischer Flash-Status.");
+        ui.small("Click Start before powering on the device or entering recovery mode. Flash status is not tracked.");
     }
 
     fn confirmation(&mut self, ctx: &egui::Context) {
@@ -346,12 +344,12 @@ impl FlashApp {
         let closing = self.confirm_close;
         egui::Modal::new(egui::Id::unique("stop_confirmation")).show(ctx, |ui| {
             ui.set_max_width(440.0);
-            ui.heading(if closing { "CLI stoppen und Fenster schließen?" } else { "CLI wirklich stoppen?" });
-            ui.label("Die GUI kennt die aktuelle Flashphase nicht. Ein Abbruch während der Übertragung kann das Gerät unbrauchbar machen. Bitte zuerst die CLI-Ausgabe prüfen.");
-            ui.label("Stop beendet den lokalen Prozess. Das ist keine Bestätigung eines erfolgreichen Flashvorgangs.");
+            ui.heading(if closing { "Stop CLI and close window?" } else { "Stop CLI?" });
+            ui.label("The GUI does not track the current flash phase. Interrupting a transfer may leave the device unusable. Check the CLI output first.");
+            ui.label("Stop terminates the local process. It does not confirm that flashing succeeded.");
             ui.horizontal(|ui| {
-                if ui.button("Weiterlaufen lassen").clicked() { self.confirm_stop = false; self.confirm_close = false; }
-                if ui.button(if closing { "Stoppen und schließen" } else { "Prozess stoppen" }).clicked() {
+                if ui.button("Keep running").clicked() { self.confirm_stop = false; self.confirm_close = false; }
+                if ui.button(if closing { "Stop and close" } else { "Stop process" }).clicked() {
                     self.confirm_stop = false;
                     self.confirm_close = false;
                     self.close_after_stop = closing;
@@ -375,11 +373,11 @@ impl eframe::App for FlashApp {
         }
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("ap51-flash");
-            ui.label("Router mit einem lokalen Firmware-Image flashen");
+            ui.label("Flash a router using a local firmware image");
             ui.add_space(10.0);
             self.controls(ui);
             if let Some(found) = &self.discovery {
-                egui::CollapsingHeader::new("Verwendetes CLI").show(ui, |ui| {
+                egui::CollapsingHeader::new("CLI details").show(ui, |ui| {
                     ui.label(&found.version);
                     ui.label(found.executable.display().to_string());
                 });
@@ -391,12 +389,12 @@ impl eframe::App for FlashApp {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.strong("CLI-Ausgabe");
-                if ui.add_enabled(!self.output.is_empty(), egui::Button::new("Kopieren")).clicked() { ctx.copy_text(self.output.clone()); }
-                if ui.add_enabled(!self.output.is_empty(), egui::Button::new("Speichern …")).clicked() { self.save_output(); }
-                ui.checkbox(&mut self.follow_output, "Ausgabe folgen");
+                ui.strong("CLI output");
+                if ui.add_enabled(!self.output.is_empty(), egui::Button::new("Copy")).clicked() { ctx.copy_text(self.output.clone()); }
+                if ui.add_enabled(!self.output.is_empty(), egui::Button::new("Save …")).clicked() { self.save_output(); }
+                ui.checkbox(&mut self.follow_output, "Follow output");
             });
-            if self.log_truncated { ui.small("Es werden die letzten 2 MiB angezeigt und gespeichert; ältere Ausgabe wurde verworfen."); }
+            if self.log_truncated { ui.small("Only the latest 2 MiB are displayed and saved; older output has been discarded."); }
             egui::ScrollArea::both().id_salt("cli_output").auto_shrink([false, false])
                 .stick_to_bottom(self.follow_output).show(ui, |ui| {
                     ui.add(egui::TextEdit::multiline(&mut self.output.as_str()).font(egui::TextStyle::Monospace)

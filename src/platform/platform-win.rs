@@ -18,7 +18,7 @@ pub fn check_privileges() -> Result<(), String> {
     unsafe {
         if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
             return Err(format!(
-                "Administratorrechte konnten nicht geprüft werden: {}",
+                "Failed to check administrator privileges: {}",
                 io::Error::last_os_error()
             ));
         }
@@ -34,12 +34,10 @@ pub fn check_privileges() -> Result<(), String> {
         let error = io::Error::last_os_error();
         CloseHandle(token);
         if result == 0 {
-            return Err(format!(
-                "Administratorrechte konnten nicht geprüft werden: {error}"
-            ));
+            return Err(format!("Failed to check administrator privileges: {error}"));
         }
         if elevation.TokenIsElevated == 0 {
-            return Err("Bitte die GUI über „Als Administrator ausführen“ starten. ap51-flash benötigt Zugriff auf die Netzwerkschnittstelle.".into());
+            return Err("Please start the GUI using \"Run as administrator\". ap51-flash requires access to the network interface.".into());
         }
     }
     Ok(())
@@ -51,7 +49,7 @@ pub fn configure_command(command: &mut Command) {
 }
 
 pub fn dependency_hint() -> &'static str {
-    "Prüfe, ob Npcap passend zum verwendeten ap51-flash-Binary installiert ist. Die aktuellen Upstream-Binaries verwenden Npcap."
+    "Check that Npcap is installed and compatible with your ap51-flash binary. Current upstream binaries use Npcap."
 }
 
 pub fn request_stop(child: &mut Child) -> io::Result<()> {

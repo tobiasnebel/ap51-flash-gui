@@ -8,24 +8,24 @@ pub fn normalize_mac(input: &str) -> Result<String, &'static str> {
             .iter()
             .any(|part| part.len() != 2 || !part.bytes().all(|c| c.is_ascii_hexdigit()))
     {
-        return Err("MAC im Format AA:BB:CC:DD:EE:FF eingeben.");
+        return Err("Enter a MAC address in AA:BB:CC:DD:EE:FF format.");
     }
     let first = u8::from_str_radix(parts[0], 16).expect("validated hexadecimal octet");
     if first & 1 != 0 || parts.iter().all(|part| *part == "00") {
         return Err(
-            "Bitte eine Unicast-Geräteadresse eingeben (keine Null-, Broadcast- oder Multicast-Adresse).",
+            "Enter a unicast device address (not an all-zero, broadcast, or multicast address).",
         );
     }
     Ok(input.to_ascii_uppercase())
 }
 
 pub fn validate_image(path: &Path) -> Result<(), String> {
-    let file = File::open(path).map_err(|error| format!("Image nicht lesbar: {error}"))?;
+    let file = File::open(path).map_err(|error| format!("Cannot read image: {error}"))?;
     let metadata = file
         .metadata()
-        .map_err(|error| format!("Image nicht prüfbar: {error}"))?;
+        .map_err(|error| format!("Cannot inspect image: {error}"))?;
     if !metadata.is_file() || metadata.len() == 0 {
-        return Err("Bitte eine vorhandene, nicht leere Image-Datei auswählen.".into());
+        return Err("Select an existing, non-empty image file.".into());
     }
     Ok(())
 }
